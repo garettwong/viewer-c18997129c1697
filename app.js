@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id),txt=(id,s)=>el(id).textContent=s,stage=el('stage'),bar=el('bar');
 let content,key,pos=0,serial=0,mode='split',urls=[];
 async function bytes(file){
- let res=await fetch(file,{credentials:'omit',referrerPolicy:'no-referrer'});
+ let res=await fetch(file+'?v=27',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
  if(!res.ok)throw Error('asset');
  let v=new Uint8Array(await res.arrayBuffer());
  return crypto.subtle.decrypt({name:'AES-GCM',iv:v.slice(0,12),additionalData:new TextEncoder().encode(file)},key,v.slice(12))
@@ -60,7 +60,12 @@ async function start(){
  content=JSON.parse(new TextDecoder().decode(await bytes('index.bin')));
  for(const k of ['title','state','sub','method'])txt(k,content[k]);document.title=content.title;
  el('list').replaceChildren(...content.rows.map((v,i)=>new Option(String(i+1).padStart(2,'0')+' / '+content.rows.length+'　'+v.name,i)));
- el('status').hidden=true;el('app').hidden=false;await show(0)
+ el('status').hidden=true;el('app').hidden=false;
+ const startAt=Number(new URLSearchParams(location.search).get('view'));
+ const direct=Number.isInteger(startAt)&&startAt>0&&startAt<=content.rows.length;
+ await show(direct?startAt-1:0);
+ if(direct)slide(0);
  }catch(e){txt('status','未能開啟，請用完整連結再試。')}
 }
 start();
+
