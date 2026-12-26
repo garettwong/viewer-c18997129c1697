@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; img-src blob: data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>影片預覽</title>
+<style>
+:root{color-scheme:dark;--cream:#fff9ea;--accent:#ffd07c;--muted:#b9c1c6;--line:#343b3f}
+*{box-sizing:border-box}
+body{background:#0c1013;color:var(--cream);margin:0;font:16px/1.48 -apple-system,BlinkMacSystemFont,"PingFang HK","Microsoft JhengHei",sans-serif}
+main{width:min(100%,1100px);margin:auto;padding:max(19px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header,.actions,.meta{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:21px;line-height:1.25;margin:0;font-weight:640;letter-spacing:.035em}
+header{margin:0 0 17px}#subhead{font-weight:520;font-size:13px;letter-spacing:.07em;margin-top:5px;color:#aeb8c0} @media(max-width:370px){h1{font-size:17px}}
+header span{color:var(--accent);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+video,#cover{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:75svh;margin:auto;background:#030405;object-fit:contain;border-radius:11px}
+.meta{margin:12px 0 6px;color:var(--muted);font-size:14px;min-height:22px}
+#status{flex:1}
+#stats{font-size:13px;color:#a7b0b6;white-space:nowrap;font-variant-numeric:tabular-nums}
+#track{height:3px;background:var(--line);overflow:hidden;border-radius:2px}
+#bar{width:0;height:100%;background:var(--accent);transition:width .15s}
+.actions{margin-top:19px}
+button,a{font:inherit;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--cream);background:#191f22;border:1px solid var(--line);border-radius:12px;min-height:48px;flex:1;padding:8px 5px;cursor:pointer;text-decoration:none;touch-action:manipulation;white-space:nowrap}
+#toggle,#retry{background:var(--accent);color:#15120e;border-color:transparent;flex:1.2}
+button:active,a:active{transform:scale(.98)}
+[hidden]{display:none!important}
+@media(max-width:370px){.actions{gap:6px}button,a{font-size:14px;gap:4px}}
+@media(orientation:landscape) and (max-height:540px){main{padding-top:0;padding-bottom:10px}header{display:none}video,#cover{max-height:82svh}.meta{display:none}.actions{margin-top:7px}button,a{min-height:42px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>影片預覽</h1><div id="subhead" hidden></div></div><span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></svg>加密連結</span></header>
+<img id="cover" alt="" hidden>
+<video playsinline preload="auto" aria-label="影片"></video>
+<div class="meta"><span role="status" id="status">準備影片中…</span><span id="stats"></span></div>
+<div id="track"><div id="bar"></div></div>
+<div class="actions" id="controls" hidden>
+<button id="toggle" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path id="playIcon" d="M6 4L20 12L6 20Z" fill="currentColor"/></svg><span id="playWord">播放</span></button>
+<button id="restart" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg>重播</button>
+<a id="save" download="Preview.mp4"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下載</a>
+</div>
+<div class="actions" id="retryPanel" hidden><button id="retry" type="button">重新載入</button></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),v=document.querySelector('video'),statusLine=$('status');
+const state=s=>{document.documentElement.dataset.stage=s};
+let stopped=false;
+function fail(msg,canRetry=false){
+ stopped=true;state('error');statusLine.textContent=msg;$('stats').textContent='';
+ $('retryPanel').hidden=!canRetry;
+}
+$('retry').onclick=()=>location.reload();
+function update(){
+ const paused=v.paused||v.ended;
+ $('playWord').textContent=v.ended?'再播放':paused?'播放':'暫停';
+ $('playIcon').setAttribute('d',paused?'M6 4L20 12L6 20Z':'M6 4H9V20H6ZM15 4H18V20H15Z');
+}
+function play(fromStart){
+ if(fromStart || v.ended)v.currentTime=0;
+ v.play().catch(()=>{statusLine.textContent='請用影片控制列播放，或下載 MP4。'});
+}
+$('toggle').onclick=()=>v.paused||v.ended?play(false):v.pause();
+$('restart').onclick=()=>play(true);
+for(const e of ['play','pause','ended'])v.addEventListener(e,update);
+v.addEventListener('error',()=>{
+ if(v.poster){$('cover').src=v.poster;$('cover').hidden=false;v.hidden=true;}
+ $('toggle').hidden=$('restart').hidden=true;
+ fail('請下載 MP4 觀看。');
+});
+async function load(){
+ const token=location.hash.slice(1);
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token))return fail('請用包含 # 後面所有字元嘅完整連結開啟。');
+ if(!globalThis.crypto?.subtle)return fail('請用 Safari 開啟原本嘅 HTTPS 連結。');
+ state('loading');
+ const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',bytes,{name:'AES-GCM'},false,['decrypt']);
+ bytes.fill(0);
+ async function part(i){
+   const r=await fetch(i+'.bin',{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   if(!r.ok)throw Error('fetch');
+   const b=new Uint8Array(await r.arrayBuffer());
+   return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:new TextEncoder().encode('film/1/'+i)},key,b.subarray(12));
+ }
+ const initial=await part(0), end=4+new DataView(initial).getUint32(0);
+ const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(initial,4,end-4)));
+ if(!(Number.isInteger(meta.parts)&&meta.parts>0&&meta.parts<=50))throw Error('format');
+ if(meta.display){
+   document.querySelector('h1').textContent=meta.display;
+   document.title=meta.display;
+   $('subhead').textContent=meta.subtitle;$('subhead').hidden=false;
+   $('save').download=meta.save_as;
+ }
+ v.poster=URL.createObjectURL(new Blob([new Uint8Array(initial,end)],{type:'image/jpeg'}));
+ const blocks=new Array(meta.parts);
+ let i=0,done=0;
+ function updateLoad(){
+   if(stopped)return;
+   const pct=Math.floor(done/meta.size*100);
+   statusLine.textContent='正在載入影片…';
+   $('stats').textContent=pct+'%';$('bar').style.width=pct+'%';
+ }
+ async function worker(){
+   while(!stopped&&i<meta.parts){
+     const j=i++;
+     const block=new Blob([await part(j+1)]);
+     blocks[j]=block;
+     done+=block.size;
+     updateLoad();
+   }
+ }
+ updateLoad();
+ await Promise.all(Array.from({length:Math.min(3,meta.parts)},worker));
+ const movie=new Blob(blocks,{type:'video/mp4'});
+ blocks.length=0;
+ if(movie.size!==meta.size)throw Error('length');
+ const url=URL.createObjectURL(movie);
+ $('save').href=url;
+ $('controls').hidden=false;
+ $('track').hidden=true;
+ $('stats').textContent=meta.height+'p'+(meta.fps==='60/1'?' · 60 fps':'');
+ statusLine.textContent='已載入 · '+Math.round(meta.seconds)+' 秒';
+ v.controls=true;
+ v.src=url;
+ v.load();
+ state('ready');
+}
+load().catch(()=>fail('未能載入影片。請檢查完整連結同網絡。',true));
+</script>
+</body>
+</html>
